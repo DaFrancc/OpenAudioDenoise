@@ -288,14 +288,30 @@ virtual device.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). **This project's code stays MIT.**
 
-That covers this project's own code. Bundled third-party components keep their
-own licenses; the one worth knowing about is **Qt / PySide6, which is LGPL v3**.
-Shipping a PyInstaller build distributes Qt, and LGPL v3 asks that recipients be
-able to replace the Qt libraries. If you distribute your own builds, either say
-so and point at the Qt sources, or build against a Qt commercial license. Running
-it yourself or from source carries no such obligation.
+Qt / PySide6 is LGPL v3, which is often mistaken for something more contagious
+than it is. LGPL is the *Lesser* GPL: unlike the GPL, it is written specifically
+so that applications under any other license — including proprietary ones — can
+use the library. Using PySide6 does not make this project LGPL.
+
+There is nothing to do when using or sharing the **source**, which contains no
+Qt at all. The obligations apply only if you **distribute a built binary**, and
+they are about Qt, not about your code:
+
+- state that Qt is included and under which license, and include the license text
+- link to the Qt sources (upstream is fine — this project does not patch Qt)
+- let recipients substitute their own build of the Qt libraries
+- if you modify Qt itself, release those modifications under LGPL
+
+That third point is the only awkward one for a PyInstaller **onefile** build,
+which packs the Qt DLLs inside the executable where they cannot easily be
+replaced. A **onedir** build puts them in a folder beside the .exe, which
+plainly satisfies it — and starts faster, since nothing has to be unpacked. If
+you publish binaries and want the question settled rather than argued, ship
+onedir.
+
+Not legal advice.
 
 ## Credits
 
