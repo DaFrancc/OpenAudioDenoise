@@ -286,6 +286,17 @@ Not yet verified: long-run clock drift over a multi-hour call, and behaviour on
 Windows 11. VB-Cable routing is written to spec and tested against an equivalent
 virtual device.
 
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+That covers this project's own code. Bundled third-party components keep their
+own licenses; the one worth knowing about is **Qt / PySide6, which is LGPL v3**.
+Shipping a PyInstaller build distributes Qt, and LGPL v3 asks that recipients be
+able to replace the Qt libraries. If you distribute your own builds, either say
+so and point at the Qt sources, or build against a Qt commercial license. Running
+it yourself or from source carries no such obligation.
+
 ## Credits
 
 - [RNNoise](https://gitlab.xiph.org/xiph/rnnoise) by Jean-Marc Valin — the
