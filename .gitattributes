@@ -1,0 +1,10 @@
+# Store everything with LF in the repository and check out native line endings.
+# Without this, contributors on different platforms produce diffs that are
+# entirely whitespace.
+* text=auto eol=lf
+
+# Binary assets git must not try to normalise.
+*.ico binary
+*.dll binary
+*.wav binary
+*.png binary

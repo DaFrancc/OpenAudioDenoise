@@ -1,0 +1,36 @@
+# Core dependencies.
+sounddevice>=0.5.0
+numpy>=1.24
+
+# The graphical front end (denoise_gui.py). The CLI does not need it, and the
+# GUI prints an install hint rather than a traceback when it is missing.
+# PySide6-Essentials is the trimmed distribution -- the full PySide6 adds
+# WebEngine, Charts and 3D, none of which are used here.
+PySide6-Essentials>=6.6
+
+# Optional but recommended: lets the GUI's File tab open mp3/flac/ogg as well
+# as wav. Without it, file processing is limited to 16-bit PCM wav.
+soundfile>=0.12
+
+# RNNoise (default engine) needs a native library. The pyrnnoise wheel ships a
+# prebuilt one for Windows/macOS/Linux, and we load that binary directly with
+# ctypes -- none of its Python code is used.
+#
+# Install it WITHOUT its dependencies:
+#
+#     pip install --no-deps pyrnnoise
+#
+# Its dependency chain (audiolab -> PyAV) pulls in matplotlib and is currently
+# broken against PyAV >= 18, and we need none of it. Listing it here plainly
+# would drag all of that in, so it is deliberately left commented out.
+#
+# pyrnnoise>=0.4.0
+
+# Optional: the DeepFilterNet engine. Not listed as a hard dependency because it
+# requires a Rust toolchain (DeepFilterLib publishes no Windows wheels) and pins
+# numpy<2. Install it into a separate virtualenv:
+#
+#     python -m venv .venv-dfn
+#     .venv-dfn\Scripts\pip install deepfilternet sounddevice
+#
+# deepfilternet>=0.5.6

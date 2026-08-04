@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.venv-dfn/
+
+# PyInstaller output. The .spec IS source and is committed; these are not.
+build/
+dist/
+*.manifest
+
+# Written by `OpenAudioDenoise.exe --check`, next to the executable
+*-check.txt
+denoise-mic-check.txt
+
+# Local recordings: test captures, A/B comparisons, anything saved from the app
+*.wav
+denoise-ab/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
