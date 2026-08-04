@@ -288,39 +288,16 @@ virtual device.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). **This project's code stays MIT.**
+MIT — see [LICENSE](LICENSE).
 
-Qt / PySide6 is LGPL v3, which is often mistaken for something more contagious
-than it is. LGPL is the *Lesser* GPL: unlike the GPL, it is written specifically
-so that applications under any other license — including proprietary ones — can
-use the library. Using PySide6 does not make this project LGPL.
+Binary builds bundle:
 
-There is nothing to do when using or sharing the **source**, which contains no
-Qt at all. The obligations apply only if you **distribute a built binary**, and
-they are about Qt, not about your code:
+| Component | License | Source |
+|---|---|---|
+| [Qt / PySide6](https://doc.qt.io/qtforpython/) | LGPL v3 | [qt.io](https://download.qt.io/official_releases/qt/) |
+| [RNNoise](https://gitlab.xiph.org/xiph/rnnoise) | BSD 3-clause | [gitlab.xiph.org](https://gitlab.xiph.org/xiph/rnnoise) |
+| [PortAudio](http://www.portaudio.com/) | MIT | [portaudio.com](http://www.portaudio.com/) |
+| [libsndfile](https://github.com/libsndfile/libsndfile) | LGPL v2.1 | [github](https://github.com/libsndfile/libsndfile) |
 
-- state that Qt is included and under which license, and include the license text
-- link to the Qt sources (upstream is fine — this project does not patch Qt)
-- let recipients substitute their own build of the Qt libraries
-- if you modify Qt itself, release those modifications under LGPL
-
-That third point is the only awkward one for a PyInstaller **onefile** build,
-which packs the Qt DLLs inside the executable where they cannot easily be
-replaced. A **onedir** build puts them in a folder beside the .exe, which
-plainly satisfies it — and starts faster, since nothing has to be unpacked. If
-you publish binaries and want the question settled rather than argued, ship
-onedir.
-
-Not legal advice.
-
-## Credits
-
-- [RNNoise](https://gitlab.xiph.org/xiph/rnnoise) by Jean-Marc Valin — the
-  default denoiser (BSD 3-clause). Binary via the `pyrnnoise` wheel.
-- [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) — optional
-  high-quality engine.
-- [PortAudio](http://www.portaudio.com/) via
-  [sounddevice](https://python-sounddevice.readthedocs.io/) — audio I/O.
-- [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) by Vincent Burel — the
-  virtual device. Donationware; please donate if you use it.
-- [PySide6 / Qt](https://doc.qt.io/qtforpython/) — the interface (LGPL v3).
+[VB-Audio Virtual Cable](https://vb-audio.com/Cable/) is a separate install by
+Vincent Burel — donationware, please donate if you use it.
