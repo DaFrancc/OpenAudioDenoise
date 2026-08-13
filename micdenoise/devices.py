@@ -262,31 +262,82 @@ def resolve(spec: str | int | None, kind: str, hostapi: str | None = None) -> De
     return pool[0]
 
 
-def check_samplerate(device: Device, kind: str, samplerate: int, channels: int) -> None:
-    """Fail early, with an actionable message, if the device rejects the format."""
+def wasapi_autoconvert(device: Device):
+    """Stream settings that let WASAPI convert rates for us, or None.
+
+    WASAPI shared mode normally refuses every rate but the one the device is
+    set to in Windows, because the shared mixer runs at exactly that rate --
+    which is why a 44.1 kHz microphone reports "Invalid sample rate" against
+    our 48 kHz engines. ``AUTOCONVERTPCM`` asks the Windows audio engine to
+    insert its own sample-rate converter, so the mismatch costs a resample
+    instead of failing outright.
+
+    Returns None for anything this cannot apply to: non-WASAPI host APIs (MME
+    and DirectSound already resample unconditionally) and non-Windows builds of
+    sounddevice, which have no WasapiSettings at all.
+    """
+    if device.hostapi != ACTIVE_HOSTAPI:
+        return None
+    settings = getattr(sd, "WasapiSettings", None)
+    if settings is None:
+        return None
     try:
-        sd.check_input_settings(
-            device=device.index, channels=channels, samplerate=samplerate
-        ) if kind == "input" else sd.check_output_settings(
-            device=device.index, channels=channels, samplerate=samplerate
-        )
+        return settings(auto_convert=True)
+    except TypeError:
+        # auto_convert arrived in sounddevice 0.5; older builds only offer
+        # exclusive mode, which is the opposite of what we want here.
+        return None
+
+
+def check_samplerate(device: Device, kind: str, samplerate: int, channels: int):
+    """Fail early, with an actionable message, if the device rejects the format.
+
+    Returns the ``extra_settings`` the stream must be opened with: None when the
+    device takes the format as-is, and a WASAPI auto-convert object when it only
+    accepts it with Windows resampling in the way. Callers must pass the result
+    to their stream, since a format that only checks out *with* conversion will
+    fail to open without it.
+    """
+    check = sd.check_input_settings if kind == "input" else sd.check_output_settings
+    try:
+        check(device=device.index, channels=channels, samplerate=samplerate)
+        return None
     except Exception as exc:
-        hint = ""
-        if "cable" in device.name.lower():
-            hint = (
-                "\nHint: open Windows Sound settings -> the CABLE device -> Advanced, "
-                f"and set its default format to {samplerate} Hz. WASAPI shared mode "
-                "cannot resample, so the rates must match."
+        direct_error = exc
+
+    # Only now, having established the device will not take the rate directly.
+    # Conversion is a fallback rather than the default: when the rates already
+    # match, going through the Windows resampler would add latency and lose
+    # quality for nothing.
+    extra = wasapi_autoconvert(device)
+    if extra is not None:
+        try:
+            check(
+                device=device.index, channels=channels,
+                samplerate=samplerate, extra_settings=extra,
             )
-        elif device.default_samplerate and int(device.default_samplerate) != samplerate:
-            hint = (
-                f"\nHint: this device's default rate is {int(device.default_samplerate)} Hz. "
-                f"Try --samplerate {int(device.default_samplerate)}, or a different --hostapi "
-                "(MME and DirectSound resample automatically; WASAPI shared does not)."
-            )
-        raise DeviceError(
-            f"{device.label()} will not accept {channels} ch @ {samplerate} Hz as {kind}: {exc}{hint}"
-        ) from exc
+        except Exception:
+            pass
+        else:
+            return extra
+
+    hint = ""
+    native = int(device.default_samplerate) if device.default_samplerate else 0
+    if "cable" in device.name.lower():
+        hint = (
+            "\nHint: open Windows Sound settings -> the CABLE device -> Advanced, "
+            f"and set its default format to {samplerate} Hz."
+        )
+    elif native and native != samplerate:
+        hint = (
+            f"\nHint: this device runs at {native} Hz and would not convert to "
+            f"{samplerate} Hz. Set it to {samplerate} Hz in Windows Sound settings "
+            "(Properties -> Advanced), or try --hostapi MME, which always resamples."
+        )
+    raise DeviceError(
+        f"{device.label()} will not accept {channels} ch @ {samplerate} Hz as {kind}: "
+        f"{direct_error}{hint}"
+    ) from direct_error
 
 
 def format_device_table() -> str:
