@@ -214,6 +214,12 @@ class DenoisePipeline:
         # index list has been rebuilt.
         self._in_name: str | None = None
         self._out_name: str | None = None
+        # Per-stream extra settings, decided when the format is checked. Not
+        # None means the device only accepts our rate with Windows resampling
+        # in the path, and the stream must be opened the same way it was
+        # checked or the open fails.
+        self._in_extra = None
+        self._out_extra = None
         # True once streams have actually opened. Distinguishes "your flags are
         # wrong" (fail fast) from "the device went away" (worth retrying).
         self._ever_ran = False
@@ -223,9 +229,22 @@ class DenoisePipeline:
         in_dev = dev.resolve(self.input_spec, "input", self.hostapi)
         out_dev = dev.resolve(self.output_spec, "output", self.hostapi)
         out_ch = min(2, out_dev.max_output_channels) or 1
-        dev.check_samplerate(in_dev, "input", self.samplerate, 1)
-        dev.check_samplerate(out_dev, "output", self.samplerate, out_ch)
+        self._in_extra = dev.check_samplerate(in_dev, "input", self.samplerate, 1)
+        self._out_extra = dev.check_samplerate(out_dev, "output", self.samplerate, out_ch)
         return in_dev, out_dev, out_ch
+
+    def _rate_note(self, device: dev.Device, extra) -> str:
+        """Say so when Windows is resampling, rather than letting it be invisible.
+
+        A converted stream is a working stream, but it is not free -- it costs a
+        little latency and a little quality -- and it is worth knowing about
+        when someone is chasing either.
+        """
+        if extra is None:
+            return ""
+        native = int(device.default_samplerate) if device.default_samplerate else 0
+        src = f"{native} Hz" if native else "its own rate"
+        return f"  [{src} -> {self.samplerate} Hz, converted by Windows]"
 
     # -------------------------------------------------------------- callbacks
     def _input_callback(self, indata, frames, time_info, status) -> None:
@@ -405,17 +424,18 @@ class DenoisePipeline:
             blocksize=self.frame_size,
             dtype="float32",
             latency=self.latency,
+            extra_settings=self._in_extra,
             callback=self._input_callback,
             finished_callback=self._finished("input"),
         )
 
     def _run_record_session(self) -> None:
         in_dev = dev.resolve(self.input_spec, "input", self.hostapi)
-        dev.check_samplerate(in_dev, "input", self.samplerate, 1)
+        self._in_extra = dev.check_samplerate(in_dev, "input", self.samplerate, 1)
         self._in_name = in_dev.name
         assert self._sink is not None
 
-        self._log(f"  input : {in_dev.label()}")
+        self._log(f"  input : {in_dev.label()}{self._rate_note(in_dev, self._in_extra)}")
         self._log(f"  output: {self._sink.path} (16-bit WAV, {self.samplerate} Hz mono)")
         self._log(
             f"  engine: {self.engine.describe()}"
@@ -448,8 +468,11 @@ class DenoisePipeline:
         in_dev, out_dev, out_ch = self._resolve()
         self._in_name, self._out_name = in_dev.name, out_dev.name
 
-        self._log(f"  input : {in_dev.label()}")
-        self._log(f"  output: {out_dev.label()}  [{out_ch} ch]")
+        self._log(f"  input : {in_dev.label()}{self._rate_note(in_dev, self._in_extra)}")
+        self._log(
+            f"  output: {out_dev.label()}  [{out_ch} ch]"
+            f"{self._rate_note(out_dev, self._out_extra)}"
+        )
         self._log(
             f"  engine: {self.engine.describe()}"
             + (f", mix {self.mix:.0%} wet" if self.mix < 1.0 else "")
@@ -467,6 +490,7 @@ class DenoisePipeline:
                 blocksize=self.frame_size,
                 dtype="float32",
                 latency=self.latency,
+                extra_settings=self._out_extra,
                 callback=self._output_callback,
                 finished_callback=self._finished("output"),
             ):

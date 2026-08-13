@@ -50,7 +50,9 @@ def play_array(
 
     out_dev = dev.resolve(device_spec, "output")
     channels = min(2, out_dev.max_output_channels) or 1
-    dev.check_samplerate(out_dev, "output", samplerate, channels)
+    # Non-None when the device only takes this rate with Windows resampling;
+    # the stream has to be opened exactly as it was checked.
+    extra = dev.check_samplerate(out_dev, "output", samplerate, channels)
 
     finished = threading.Event()
     pos = 0
@@ -77,6 +79,7 @@ def play_array(
         blocksize=blocksize,
         dtype="float32",
         latency="low",
+        extra_settings=extra,
         callback=callback,
         finished_callback=finished.set,
     ):

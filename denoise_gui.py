@@ -2,6 +2,11 @@
 """Launch the graphical front end.
 
     python denoise_gui.py
+    python denoise_gui.py --start     # open with the denoiser already running
+
+--start uses the microphone, output device and quality remembered from the last
+session, which is what makes the app usable from a Windows startup shortcut.
+See micdenoise/gui/__init__.py for the full option list.
 
 The command-line tool remains at denoise_mic.py; the two share the same engines,
 pipeline and offline processing code.

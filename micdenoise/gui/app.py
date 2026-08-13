@@ -1139,6 +1139,19 @@ class MainWindow(QMainWindow):
         return (self.live.is_running() or self.record.is_running()
                 or self.files.is_running() or self.live.test is not None)
 
+    def start_denoising(self) -> None:
+        """Switch the denoiser on without a click. Used by --start.
+
+        Calls into the Live tab rather than clicking the power button: the
+        button ignores clicks while a stream is opening, and a synthetic click
+        would be swallowed if anything had already started one.
+        """
+        if self.live.is_running():
+            return
+        self.tabs.setCurrentWidget(self.live)
+        self.append_log("--start: switching the denoiser on")
+        self.live.start()
+
     def _on_tab_changed(self, _index: int) -> None:
         # Recording and live playback both grab the mic; warn rather than fail.
         if self.tabs.currentWidget() is self.record and self.live.is_running():
@@ -1174,13 +1187,18 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, autostart: bool = False) -> int:
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName(APP)
     app.setOrganizationName(ORG)
     theme.apply(app)
     window = MainWindow()
     window.show()
+    if autostart:
+        # After show(), and through the event loop, so the window is painted
+        # before the engine loads. DeepFilterNet takes seconds to import, and
+        # doing that first would look like a launch that hung.
+        QTimer.singleShot(0, window.start_denoising)
     return app.exec()
 
 

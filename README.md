@@ -59,6 +59,8 @@ The two halves are confusingly named, so to be explicit:
 For best results set both to 48 kHz, so nothing in the chain has to resample:
 **Sound settings → More sound settings → Playback → CABLE Input → Properties →
 Advanced → 48000 Hz**, then the same for CABLE Output under the Recording tab.
+This is a quality tweak, not a requirement — a device at any other rate still
+works, with Windows converting for it.
 
 ---
 
@@ -82,7 +84,7 @@ Check everything works without touching any hardware:
 
 ```bash
 python denoise_mic.py --self-test    # runs the denoiser on synthetic audio
-python tests.py                      # 42 tests, no microphone required
+python tests.py                      # 47 tests, no microphone required
 ```
 
 ---
@@ -133,6 +135,26 @@ device disappears mid-call, the app reconnects on its own.
 ---
 
 ## 4. Command line
+
+### The GUI
+
+```bash
+python denoise_gui.py --start        # open with the denoiser already running
+```
+
+`--start` switches the power button on the moment the window appears, using the
+microphone, output device and quality setting remembered from last time — the
+same as launching the app and clicking the button. That makes it the flag to put
+on a Windows startup shortcut: right-click `OpenAudioDenoise.exe` → *Create
+shortcut*, then Properties → *Target* → append ` --start`, and drop the shortcut
+into `shell:startup`.
+
+If the stream can't open, the window still appears and shows the error on the
+Live tab rather than exiting, so a failed autostart is visible instead of silent.
+Anything the app doesn't recognise is passed to Qt, so `-style`, `-platform` and
+friends keep working.
+
+### The CLI
 
 The GUI and the CLI share the same engine and pipeline code.
 
@@ -232,8 +254,12 @@ The list only shows connected devices. If it's plugged in and still missing,
 press **Refresh**. Disabled devices don't appear — check Windows Sound settings.
 
 **"Device unavailable" or a sample-rate error.**
-Set the device to 48000 Hz in Windows Sound settings (Properties → Advanced).
-WASAPI does not resample, so a mismatch is reported rather than silently fudged.
+Devices that don't run at 48 kHz are handled automatically: the app asks Windows
+to resample, and the Details pane says so (`44100 Hz -> 48000 Hz, converted by
+Windows`). Setting the device to 48000 Hz in Windows Sound settings (Properties →
+Advanced) is still better where you can — it takes the conversion out of the path
+— but it is no longer required. If a device refuses even the converted format,
+the error names the rate it does want.
 
 **Audio comes out of the wrong speakers.**
 The output pickers remember your last choice. Change it once and it sticks.
@@ -260,7 +286,7 @@ more than `process(frame) -> frame` plus a sample rate and frame size.
 ## Project layout
 
 ```
-denoise_gui.py            GUI entry point  (also: --check)
+denoise_gui.py            GUI entry point  (also: --start, --check)
 denoise_mic.py            CLI entry point
 micdenoise/
   pipeline.py             real-time capture -> denoise -> output
@@ -273,7 +299,7 @@ micdenoise/
 tools/
   make_icon.py            regenerate assets/icon.ico
   ab_compare.py           record once, hear it processed several ways
-tests.py                  42 tests, no hardware required
+tests.py                  47 tests, no hardware required
 ```
 
 ## Status

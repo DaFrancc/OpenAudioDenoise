@@ -224,6 +224,84 @@ def test_resolve_reports_ambiguity_instead_of_guessing():
         raise AssertionError("expected DeviceError for an ambiguous name")
 
 
+# ------------------------------------------------------------- sample rates
+def _fake_device(rate: float = 44100.0, hostapi: str = dev.ACTIVE_HOSTAPI) -> dev.Device:
+    return dev.Device(index=7, name="USB MIC", hostapi=hostapi,
+                      max_input_channels=1, max_output_channels=0,
+                      default_samplerate=rate)
+
+
+def _with_fake_check(fn):
+    """Run `fn` with sounddevice's input-format check replaced. Restores it."""
+    import sounddevice as sd
+
+    original = sd.check_input_settings
+    sd.check_input_settings = fn
+    try:
+        result = dev.check_samplerate(_fake_device(), "input", 48000, 1)
+    finally:
+        sd.check_input_settings = original
+    return result
+
+
+def test_matching_samplerate_is_opened_without_conversion():
+    """When the device takes the rate as-is, nothing is inserted in the path."""
+    calls = []
+
+    def check(device=None, channels=None, samplerate=None, extra_settings=None):
+        calls.append(extra_settings)
+
+    assert _with_fake_check(check) is None
+    assert calls == [None], "a working format must not be re-checked with a converter"
+
+
+def test_refused_samplerate_falls_back_to_wasapi_conversion():
+    """A 44.1 kHz mic must end up usable, not reported as an error.
+
+    This is the "Invalid sample rate [PaErrorCode -9997]" case: WASAPI shared
+    mode refuses any rate but the device's own, and the engines only run at
+    48 kHz, so without conversion the two cannot meet.
+    """
+    import sounddevice as sd
+
+    if getattr(sd, "WasapiSettings", None) is None:
+        raise Skip("WASAPI auto-convert is Windows-only")
+
+    calls = []
+
+    def check(device=None, channels=None, samplerate=None, extra_settings=None):
+        calls.append(extra_settings)
+        if extra_settings is None:
+            raise sd.PortAudioError("Invalid sample rate [PaErrorCode -9997]")
+
+    extra = _with_fake_check(check)
+    assert len(calls) == 2 and calls[0] is None, "direct format must be tried first"
+    # The stream has to be opened exactly as it was checked, so the settings
+    # object must come back rather than just a boolean.
+    assert extra is not None and extra is calls[1]
+
+
+def test_unconvertible_samplerate_still_explains_itself():
+    """If even conversion fails, say what rate the device wants."""
+    import sounddevice as sd
+
+    def check(device=None, channels=None, samplerate=None, extra_settings=None):
+        raise sd.PortAudioError("Invalid sample rate [PaErrorCode -9997]")
+
+    try:
+        _with_fake_check(check)
+    except dev.DeviceError as exc:
+        assert "44100" in str(exc), "the hint must name the rate the device runs at"
+        assert "48000" in str(exc)
+    else:
+        raise AssertionError("expected DeviceError when no format works")
+
+
+def test_non_wasapi_devices_are_not_offered_wasapi_settings():
+    """MME resamples on its own; handing it WasapiSettings would just error."""
+    assert dev.wasapi_autoconvert(_fake_device(hostapi="MME")) is None
+
+
 # -------------------------------------------------------------------- config
 def test_config_file_fills_gaps_but_flags_win():
     parser = build_parser()
@@ -662,6 +740,26 @@ def test_quality_presets_are_ordered_and_buffered_sanely():
     for preset in quality.PRESETS:
         # The pipeline clamps target to buffer-2; presets should not rely on it.
         assert preset.buffer_frames >= preset.target_frames + 2, preset.key
+
+
+def test_gui_start_flag_parses_and_leaves_qt_options_alone():
+    from micdenoise.gui import parse_args
+
+    args, qt_argv = parse_args(["denoise_gui.py"])
+    assert args.start is False
+    assert qt_argv == ["denoise_gui.py"]
+
+    args, qt_argv = parse_args(["denoise_gui.py", "--start"])
+    assert args.start is True
+    # --start is ours; QApplication must not be handed an option it will
+    # complain about, and argv[0] has to survive.
+    assert qt_argv == ["denoise_gui.py"]
+
+    # Qt spells its own options with one dash. A short "-s" for --start would
+    # let argparse strip the "s" and pass Qt a corrupted "-tyle".
+    args, qt_argv = parse_args(["denoise_gui.py", "--start", "-style", "fusion"])
+    assert args.start is True
+    assert qt_argv == ["denoise_gui.py", "-style", "fusion"]
 
 
 # ------------------------------------------------------- device list filtering
